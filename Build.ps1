@@ -1,9 +1,11 @@
-﻿param(
+param(
     [string]$VencordPath = (Join-Path $PSScriptRoot "vendor\Vencord")
 )
 
 $ErrorActionPreference = "Stop"
-$referenceCommit = "d07030c0968e31e41caa0c35fda0ef8ae63a079e"
+$config = Get-Content -LiteralPath (Join-Path $PSScriptRoot "release.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+$referenceCommit = $config.vencordCommit
+if ($referenceCommit -cnotmatch '^[0-9a-f]{40}$') { throw "Invalid Vencord commit in release.json." }
 
 function Assert-NativeSuccess([string]$Step) {
     if ($LASTEXITCODE -ne 0) { throw "$Step failed (exit $LASTEXITCODE)." }
@@ -21,8 +23,21 @@ if (-not (Test-Path -LiteralPath (Join-Path $VencordPath "package.json"))) {
     New-Item -ItemType Directory -Path $parent -Force | Out-Null
     & git clone https://github.com/Vendicated/Vencord.git $VencordPath
     Assert-NativeSuccess "Clone Vencord"
+}
+$currentCommit = & git -C $VencordPath rev-parse HEAD
+Assert-NativeSuccess "Read Vencord revision"
+if ($currentCommit -ne $referenceCommit) {
+    $changes = & git -C $VencordPath status --porcelain --untracked-files=no
+    Assert-NativeSuccess "Check Vencord checkout"
+    if ($changes) { throw "The Vencord checkout has local edits. Commit them or use a clean checkout." }
+
+    & git -C $VencordPath rev-parse --quiet --verify "$referenceCommit^{commit}" | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        & git -C $VencordPath fetch --no-tags https://github.com/Vendicated/Vencord.git $referenceCommit
+        Assert-NativeSuccess "Fetch pinned Vencord revision"
+    }
     & git -C $VencordPath checkout --detach $referenceCommit
-    Assert-NativeSuccess "Select tested Vencord revision"
+    Assert-NativeSuccess "Select pinned Vencord revision"
 }
 
 $destination = Join-Path $VencordPath "src\userplugins\discordTickets"
