@@ -11,7 +11,7 @@ import { RenderModalProps } from "@vencord/discord-types";
 import { ChannelStore, closeModal, ExpressionPickerStore, GuildStore, Modal, openModal, PermissionsBits, PermissionStore, React, ReactDOM, SearchableSelect, useEffect, useLayoutEffect, useRef, UserStore, useState, useStateFromStores } from "@webpack/common";
 
 import { addFromCatalog, catalogHasTemplate, getCatalog } from "./catalog";
-import { exportData, MAX_FILE_BYTES, mergeImport, newId, parseImport, removeTemplate, search, suggestions, Template, validateTemplate } from "./core";
+import { exportData, hideTemplatePanel, MAX_FILE_BYTES, mergeImport, newId, parseImport, removeTemplate, search, suggestions, Template, validateTemplate } from "./core";
 import { FormattedText, TemplateTextEditor } from "./editor";
 import { beginAdditionalTemplate, cancelAdditionalTemplate, Composer, composer, composing, getSnapshot, insertionReason, insertTemplate, maxLength, nativePopup, onCleanup, refocusInserted, registerComposer, resolveAuthor, saveData, setComposing, subscribe, templateSearch } from "./runtime";
 import { highlightedParts, matchingSnippet } from "./text";
@@ -319,6 +319,7 @@ function openCatalog() {
 
 export const ComposerPanel = ErrorBoundary.wrap((props: Composer) => {
     const state = useData();
+    const panelHidden = useStateFromStores([ChannelStore], () => hideTemplatePanel(ChannelStore.getChannel(props.channel.id)?.name ?? ""), [props.channel.id]);
     const expressionOpen = ExpressionPickerStore.useExpressionPickerStore(s => s.activeView != null && s.activeChannelId === props.channel.id);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -381,7 +382,7 @@ export const ComposerPanel = ErrorBoundary.wrap((props: Composer) => {
         const unregister = onCleanup(clean);
         return () => { unregister(); clean(); };
     }, [state.active, state.data?.enabled, state.generation, props.channel.id, main]);
-    if (!main || !state.active || !state.data || !props.focused || !rect || rect.top < 70 || rect.top > window.innerHeight || insertionReason(props) || popup || nativePopup(props) || expressionOpen || composing || busy) return null;
+    if (panelHidden || !main || !state.active || !state.data || !props.focused || !rect || rect.top < 70 || rect.top > window.innerHeight || insertionReason(props) || popup || nativePopup(props) || expressionOpen || composing || busy) return null;
     const selection = templateSearch(props);
     const { query } = selection;
     // Give commands, mentions, emoji and sticker autocompletion priority even before its popup mounts.

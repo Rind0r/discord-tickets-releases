@@ -42,6 +42,10 @@ export function search(templates: Template[], query: string, minimumLength = 2):
     }).filter(t => t.matches).sort((a, b) => b.score - a.score || a.index - b.index).map(t => t.t);
 }
 
+export function hideTemplatePanel(channelName: string): boolean {
+    return /^(?:проверка|запрос|обход)-/iu.test(channelName);
+}
+
 export function suggestions(data: Data, query: string, greetingActivated = false): Template[] {
     if (!data.enabled) return [];
     if (!query.trim()) return greetingActivated && data.greeting.enabled ? data.templates.filter(t => t.id === data.greeting.templateId) : [];
